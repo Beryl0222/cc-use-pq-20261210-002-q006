@@ -38,6 +38,16 @@ export function check(name:string,target:string[],verdict="accept",revision=1,pr
   return ["CHECK",name,String(revision),target[3],target[1],target[2],verdict,proof];
 }
 
+export function witness(name:string,target:string[],demo:string,note="见证同一演示",
+  revision=1,proof=digest(render(target))) {
+  return ["WITNESS",name,String(revision),target[3],target[1],target[2],demo,proof,note];
+}
+
+export function attest(name:string,targetWitness:string[],verdict="accept",
+  revision=1,proof=digest(render(targetWitness))) {
+  return ["ATTEST",name,String(revision),targetWitness[3],targetWitness[1],targetWitness[2],verdict,proof];
+}
+
 export function cancel(kind:string,name:string,station:string,revision=2) {
   return ["CANCEL",name,String(revision),station,kind,"更正交接"];
 }

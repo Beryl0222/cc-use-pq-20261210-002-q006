@@ -21,13 +21,28 @@ export interface Review extends Base {
   verdict:"accept"|"reject";
   frame:string;
 }
+export interface Witness extends Base {
+  kind:"witness";
+  trial:string;
+  trialRevision:number;
+  demo:string;
+  frame:string;
+  note:string;
+}
+export interface Attest extends Base {
+  kind:"attest";
+  witness:string;
+  witnessRevision:number;
+  verdict:"accept"|"reject";
+  frame:string;
+}
 export interface Cancellation extends Base {
   kind:"cancel";
-  type:"trial"|"review";
+  type:"trial"|"review"|"witness"|"attest";
   reason:string;
 }
 
-export type Entry=Exercise|Review|Cancellation;
+export type Entry=Exercise|Review|Witness|Attest|Cancellation;
 export type Located<T extends Entry=Entry>=T & { origin:Evidence; minute:number };
 
 export function subject(row: Entry) {
@@ -50,9 +65,23 @@ export function parseEntry(row:Line,minute:number): Located {
     return {...base,kind:"review",trial:id(trial,"trial"),trialRevision:int(rev,"trial revision",1,99999),
       verdict,frame:sha(frame,"trial proof")};
   }
+  if (kind==="WITNESS" && rest.length===5) {
+    const [trial,rev,demo,frame,note]=rest;
+    return {...base,kind:"witness",trial:id(trial,"trial"),
+      trialRevision:int(rev,"trial revision",1,99999),demo:id(demo,"demonstration"),
+      frame:sha(frame,"trial proof"),note:valueText(note,"witness note")};
+  }
+  if (kind==="ATTEST" && rest.length===4) {
+    const [witnessName,rev,verdict,frame]=rest;
+    if (verdict!=="accept" && verdict!=="reject") throw new Error("unknown attest result");
+    return {...base,kind:"attest",witness:id(witnessName,"witness"),
+      witnessRevision:int(rev,"witness revision",1,99999),verdict,frame:sha(frame,"witness proof")};
+  }
   if (kind==="CANCEL" && rest.length===2) {
     const [type,reason]=rest;
-    if (type!=="trial" && type!=="review") throw new Error("unknown cancellation subject");
+    if (type!=="trial" && type!=="review" && type!=="witness" && type!=="attest") {
+      throw new Error("unknown cancellation subject");
+    }
     return {...base,kind:"cancel",type,reason:valueText(reason,"withdrawal reason")};
   }
   throw new Error("unknown row shape");

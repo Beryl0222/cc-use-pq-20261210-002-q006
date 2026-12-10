@@ -6,7 +6,7 @@ import { compare } from "./reports/change.js";
 import { inspect,preview,stationStatus,trace } from "./reports/inspect.js";
 import { reserves } from "./reports/reserve.js";
 import { calendar } from "./reports/calendar.js";
-import { queue,receipt } from "./reports/handoff.js";
+import { queue,receipt,reconcile } from "./reports/handoff.js";
 import { continuity } from "./reports/continuity.js";
 import { table } from "./reports/coverage-table.js";
 import { int } from "./training/fields.js";
@@ -18,7 +18,7 @@ const schema={
   station:{type:"string"},ref:{type:"string"},archive:{type:"string"},prior:{type:"string"},out:{type:"string"},
 } as const;
 type Choices=Partial<Record<keyof typeof schema,string>>;
-const operations=["preview","station","trace","issue","verify","original","compare","reserves","queue","receipt","calendar","continuity","table"];
+const operations=["preview","station","trace","issue","verify","original","compare","reserves","queue","receipt","reconcile","calendar","continuity","table"];
 
 function required(args:Choices,key:keyof Choices) {
   const value=args[key];
@@ -74,6 +74,10 @@ export async function start(input:string[]) {
   }
   if (operation==="receipt") {
     print(receipt(view,required(values,"publisher")));
+    return 0;
+  }
+  if (operation==="reconcile") {
+    print(reconcile(view,required(values,"publisher")));
     return 0;
   }
   if (operation==="calendar") {

@@ -1,6 +1,7 @@
 import type { Decision } from "../training/approval.js";
 import { lex } from "../training/fields.js";
 import { joinWindows,overlap,type Station,type Window } from "../training/policy.js";
+import { sharedBasis,type Basis } from "../training/witness.js";
 import type { Inspection } from "./inspect.js";
 
 interface PairChoice {
@@ -32,13 +33,16 @@ function bounds(entries:Decision[],span:Window) {
   return [...marks].sort((a,b)=>a-b);
 }
 
-function countChoices(station:Station,available:Set<string>,publishers:Map<string,string>) {
+function countChoices(station:Station,available:Map<string,Decision>,publishers:Map<string,string>,
+  bases:ReadonlyMap<string,Basis>) {
   const surviving=station.channels.filter(row=>available.has(row.id));
   const pairs:PairChoice[]=[];
   for (const [index,left] of surviving.entries()) {
     for (const right of surviving.slice(index+1)) {
       const a=publishers.get(left.observer)!,b=publishers.get(right.observer)!;
       if (a===b || left.household===right.household) continue;
+      const leftTrial=available.get(left.id)!,rightTrial=available.get(right.id)!;
+      if (sharedBasis(bases,station.id,leftTrial.row.name,station.id,rightTrial.row.name)) continue;
       pairs.push({lanes:[left.id,right.id],teams:[a,b],families:[left.household,right.household]});
     }
   }
@@ -48,14 +52,16 @@ function countChoices(station:Station,available:Set<string>,publishers:Map<strin
 function inspectStation(view:Inspection,station:Station,span:Window) {
   const rows=relevant(view,station,span);
   const publishers=teams(view);
+  const bases=view.witnessBook.bases;
   const points=bounds(rows,span);
   const segments:Detail[]=[];
   for (let i=1;i<points.length;i++) {
     const start=points[i-1],end=points[i];
-    const available=new Set(rows.filter(row=>row.row.start<=start&&row.row.end>=end)
-      .map(row=>row.row.channel));
-    const choices=countChoices(station,available,publishers);
-    const noOptionAfterLoss=[...available].filter(lane=>
+    const covering=rows.filter(row=>row.row.start<=start&&row.row.end>=end);
+    const available=new Map<string,Decision>();
+    for (const row of covering) if (!available.has(row.row.channel)) available.set(row.row.channel,row);
+    const choices=countChoices(station,available,publishers,bases);
+    const noOptionAfterLoss=[...available.keys()].filter(lane=>
       choices.length>0 && choices.every(row=>row.lanes.includes(lane))).sort(lex);
     segments.push({start,end,choices,noOptionAfterLoss});
   }

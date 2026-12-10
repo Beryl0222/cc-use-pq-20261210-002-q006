@@ -1,6 +1,7 @@
 import type { Decision } from "./approval.js";
 import { lex } from "./fields.js";
 import { gaps,joinWindows,overlap,type Channel,type Rules,type Station,type Window } from "./policy.js";
+import { sharedBasis,type Basis } from "./witness.js";
 
 interface Candidate {
   channel:Channel;
@@ -35,10 +36,12 @@ function candidates(station:Station,rows:Decision[],slot:Window,team:ReadonlyMap
   return result;
 }
 
-function chosenPair(inputs:Candidate[],span:Window):Pair|null {
+function chosenPair(inputs:Candidate[],span:Window,station:string,
+  bases:ReadonlyMap<string,Basis>):Pair|null {
   for (const [index,a] of inputs.entries()) {
     for (const b of inputs.slice(index+1)) {
       if (a.channel.household===b.channel.household || a.team===b.team) continue;
+      if (sharedBasis(bases,station,a.trial.row.name,station,b.trial.row.name)) continue;
       return {...span,left:a.channel.id,right:b.channel.id,
         trials:[a.trial.row.name,b.trial.row.name],proofs:[a.trial,b.trial]};
     }
@@ -51,7 +54,8 @@ function touching(a:Pair,b:Pair) {
     a.trials[0]===b.trials[0] && a.trials[1]===b.trials[1];
 }
 
-export function stationCoverage(rules:Rules,station:Station,decisions:Decision[],span:Window):StationView {
+export function stationCoverage(rules:Rules,station:Station,decisions:Decision[],span:Window,
+  bases:ReadonlyMap<string,Basis>=new Map()):StationView {
   const relevant=decisions.filter(row=>row.row.station===station.id && overlap(row.row,span));
   const eligible=relevant.filter(row=>row.status==="eligible");
   const team=new Map(rules.publishers.map(row=>[row.id,row.team]));
@@ -65,7 +69,7 @@ export function stationCoverage(rules:Rules,station:Station,decisions:Decision[]
   const pairs:Pair[]=[];
   for (let n=1;n<marks.length;n++) {
     const slot={start:marks[n-1],end:marks[n]};
-    const pick=chosenPair(candidates(station,eligible,slot,team),slot);
+    const pick=chosenPair(candidates(station,eligible,slot,team),slot,station.id,bases);
     if (!pick) continue;
     const recent=pairs.at(-1);
     if (recent && touching(recent,pick)) recent.end=pick.end;

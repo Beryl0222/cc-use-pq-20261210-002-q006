@@ -1,6 +1,6 @@
 import { lex,unique } from "./fields.js";
 import type { Bundle,Document,Evidence } from "../wire/bundles.js";
-import { parseEntry,subject,type Exercise,type Located,type Review } from "./entries.js";
+import { parseEntry,subject,type Attest,type Exercise,type Located,type Review,type Witness } from "./entries.js";
 import type { Publisher,Rules } from "./policy.js";
 
 export interface Disposition {
@@ -78,9 +78,14 @@ function permitted(row:Located,rules:Rules,issuer:Publisher) {
     if (!assigned || assigned.observer!==issuer.id || issuer.role!=="observer") {
       return "publisher cannot file that trial";
     }
-  } else if ((row.kind==="review" || row.type==="review") && issuer.role!=="reviewer") {
+  } else if (row.kind==="witness") {
+    if (issuer.role!=="observer") return "not a witness publisher";
+  } else if ((row.kind==="review" || row.kind==="attest" ||
+    (row.kind==="cancel" && (row.type==="review" || row.type==="attest"))) &&
+    issuer.role!=="reviewer") {
     return "not a review publisher";
-  } else if (row.kind==="cancel" && row.type==="trial" && issuer.role!=="observer") {
+  } else if (row.kind==="cancel" && (row.type==="trial" || row.type==="witness") &&
+    issuer.role!=="observer") {
     return "not a trial publisher";
   }
   return null;
@@ -150,11 +155,15 @@ class History {
   open() {
     const trials:Located<Exercise>[]=[];
     const evaluations:Located<Review>[]=[];
+    const witnesses:Located<Witness>[]=[];
+    const attestations:Located<Attest>[]=[];
     for (const {live} of this.current.values()) {
       if (live?.kind==="trial") trials.push(live);
       if (live?.kind==="review") evaluations.push(live);
+      if (live?.kind==="witness") witnesses.push(live);
+      if (live?.kind==="attest") attestations.push(live);
     }
-    return {trials,evaluations};
+    return {trials,evaluations,witnesses,attestations};
   }
 }
 

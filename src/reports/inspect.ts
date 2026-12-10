@@ -2,6 +2,7 @@ import type { Document,Evidence } from "../wire/bundles.js";
 import { approve,checkExplanation } from "../training/approval.js";
 import { replay } from "../training/book.js";
 import { affected,lineCoverage,stationCoverage } from "../training/coverage.js";
+import { reviewWitnesses } from "../training/witness.js";
 import { id,int,lex,obj,only } from "../training/fields.js";
 import { readRules,window,type Window } from "../training/policy.js";
 
@@ -18,8 +19,10 @@ export function inspect(input:unknown, documents:Document[],query:unknown) {
   const asked=request(query);
   const book=replay(rules,documents,asked.cutoff);
   const audit=approve(rules,book);
-  const stations=rules.stations.map(station=>stationCoverage(rules,station,audit.decisions,asked));
-  return {rules,asked,book,audit,stations,overall:lineCoverage(rules,stations,asked)};
+  const witnessBook=reviewWitnesses(rules,book);
+  const stations=rules.stations.map(station=>
+    stationCoverage(rules,station,audit.decisions,asked,witnessBook.bases));
+  return {rules,asked,book,audit,witnessBook,stations,overall:lineCoverage(rules,stations,asked)};
 }
 
 export type Inspection=ReturnType<typeof inspect>;
